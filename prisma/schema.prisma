@@ -1,0 +1,216 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Diet {
+  veg
+  jain
+  eggetarian
+  nonveg
+}
+
+enum FoodType {
+  veg
+  egg
+  nonveg
+}
+
+enum Status {
+  PLACED
+  ACCEPTED
+  PREPARING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+model Restaurant {
+  id          String  @id
+  name        String
+  city        String
+  cuisine     String
+  description String
+  lat         Float
+  lng         Float
+  rating      Float
+  open_hours  String
+  is_open     Boolean
+  price_band  Int
+  dishes      Dish[]
+
+  @@index([city, is_open, cuisine])
+}
+
+model Dish {
+  id            String     @id
+  restaurant_id String
+  restaurant    Restaurant @relation(fields: [restaurant_id], references: [id])
+  name          String
+  veg_type      FoodType
+  jain_friendly Boolean
+  spice_level   Int
+  allergens     String[]
+  price         Int
+  prep_minutes  Int
+  rating        Float
+  items         CartItem[]
+
+  @@index([restaurant_id, veg_type, price])
+}
+
+model User {
+  id            String              @id @default(uuid())
+  email         String?             @unique
+  passwordHash  String?
+  tokenVersion  Int                 @default(0)
+  createdAt     DateTime            @default(now())
+  profile       UserProfile?
+  addresses     Address[]
+  cart          Cart?
+  confirmations OrderConfirmation[]
+  orders        Order[]
+  sessions      ChatSession[]
+  preferences   PreferenceMemory[]
+}
+
+model UserProfile {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id])
+  diet      Diet
+  city      String
+  allergens String[]
+  budget    Int?
+  revision  Int      @default(0)
+}
+
+model Address {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+  label  String
+  lat    Float
+  lng    Float
+
+  @@index([userId])
+}
+
+model Cart {
+  userId      String     @id
+  user        User       @relation(fields: [userId], references: [id])
+  version     Int        @default(0)
+  constraints Json?
+  items       CartItem[]
+}
+
+model CartItem {
+  userId   String
+  cart     Cart     @relation(fields: [userId], references: [userId])
+  dishId   String
+  dish     Dish     @relation(fields: [dishId], references: [id])
+  quantity Int
+  addedAt  DateTime @default(now())
+
+  @@id([userId, dishId])
+}
+
+model OrderConfirmation {
+  digest          String    @id
+  userId          String
+  user            User      @relation(fields: [userId], references: [id])
+  cartVersion     Int
+  profileRevision Int
+  snapshot        Json
+  stage           Int
+  expiresAt       DateTime
+  consumedAt      DateTime?
+  order           Order?
+
+  @@unique([userId, digest])
+}
+
+model Order {
+  id                 String             @id @default(uuid())
+  userId             String
+  user               User               @relation(fields: [userId], references: [id])
+  confirmationDigest String             @unique
+  confirmation       OrderConfirmation  @relation(fields: [userId, confirmationDigest], references: [userId, digest])
+  total              Int
+  destination        Json
+  placedAt           DateTime           @default(now())
+  dispatchAt         DateTime
+  etaAt              DateTime
+  cancelledAt        DateTime?
+  items              OrderItem[]
+  events             OrderStatusEvent[]
+
+  @@unique([userId, confirmationDigest])
+  @@index([userId, placedAt])
+}
+
+model OrderItem {
+  orderId   String
+  order     Order  @relation(fields: [orderId], references: [id])
+  dishId    String
+  name      String
+  unitPrice Int
+  quantity  Int
+
+  @@id([orderId, dishId])
+}
+
+model OrderStatusEvent {
+  orderId String
+  order   Order    @relation(fields: [orderId], references: [id])
+  status  Status
+  at      DateTime
+
+  @@id([orderId, status])
+}
+
+model ChatSession {
+  id        String        @id @default(uuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id])
+  createdAt DateTime      @default(now())
+  messages  ChatMessage[]
+  calls     ToolCallLog[]
+
+  @@index([userId, createdAt])
+}
+
+model ChatMessage {
+  id        String      @id @default(uuid())
+  sessionId String
+  session   ChatSession @relation(fields: [sessionId], references: [id])
+  role      String
+  content   String
+  at        DateTime    @default(now())
+
+  @@index([sessionId, at])
+}
+
+model ToolCallLog {
+  id             String      @id @default(uuid())
+  sessionId      String
+  session        ChatSession @relation(fields: [sessionId], references: [id])
+  tool           String
+  redactedResult Json
+  durationMs     Int
+  at             DateTime    @default(now())
+
+  @@index([sessionId, at])
+}
+
+model PreferenceMemory {
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+  key    String
+  value  Json
+
+  @@id([userId, key])
+}

@@ -1,0 +1,86 @@
+# Twiggy Genie • 0.1
+
+Explore the India AI Open catalogue by city. This version is read-only. The eventual goal is ordering through an AI assistant over MCP. No public deployment, login, demo account, evaluation token, cart, MCP service or model yet. See ARCHITECTURE.md for proposed tool schemas, security and schedule, EVAL_REPORT.md for the intent review and AI_USAGE.md for assistance disclosures.
+
+## 1 • Windows setup
+
+Use Node.js 24, npm, Git, GitHub CLI, VS Code and PowerShell. Extract the project ZIP and open the folder containing package.json in VS Code. Keep the original dataset ZIP in Downloads. If needed use [the competition source](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip). Its README gives no explicit redistribution license. Keep the archive outside Git.
+
+```powershell
+git init -b main
+git status
+node --version
+npm ci
+$archive = "$HOME\Downloads\1797832421911-twiggy_genie_v1.zip"
+if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne "c05d33d4d9099778d618b759b38c6c995690047e83b50cb12ba56ad35ce5c68f") { throw "Unexpected archive" }
+Expand-Archive -LiteralPath $archive -DestinationPath .\data
+npm run auditdata
+npm run generate
+npm test
+```
+
+Expect 120 restaurants, 3,000 dishes and 9 closed. Source files must be directly inside data/twiggy_genie_v1/. A hash error means the file bytes differ. Re-extract the original into a clean directory. Avoid opening and resaving JSON in an editor. If PowerShell blocks npm.ps1, use npm.cmd and npx.cmd.
+
+## 2 • Connect a clean Neon database
+
+Create a project at https://console.neon.tech and select a development branch. Use Connect to copy the pooled URI into DATABASE_URL and the direct URI into DIRECT_URL for the same database and branch. Keep TLS settings. Enter both only in the local .env editor opened below. Never send them in chat. Local PostgreSQL also works with the same URI for both fields.
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+code --wait .env
+npm run migrate
+npm run seed
+npm run seed
+npm run lint
+npm run typecheck
+npm run build
+npm start
+```
+
+Expect one migration on a new database. The first seed inserts 120 and 3000, the next inserts 0 and 0. Both verify 3120. Visit http://localhost:3000 and expand a menu. Use npm run dev during editing. Stop the server with Ctrl+C. For P1001 check the host, branch and network. Missing tables usually mean the two URLs target different databases or migrate was skipped. A seed mismatch rolls back the transaction. Inspect existing rows and use a clean development branch instead of wiping data.
+
+## 3 • Public repository and review
+
+Create the empty repository only after 21 December 2026 00:00 IST. Run from the project root. Sign in through the browser on your machine. Verify the correct personal account first. If the repository already exists, verify its creation time and ownership before connecting it. Avoid generating a remote README.
+
+```powershell
+gh auth login --web
+gh auth status
+gh repo create twiggy-genie --public --source=. --remote=origin
+gh repo view --json url,createdAt,visibility
+git status --short
+git add .
+git diff --cached --check
+git diff --cached --stat
+git diff --cached
+git ls-files -- .env data node_modules .next
+git grep --cached -IlE 'postgres(ql)?://[^ ]+@|(github_pat_|ghp_)[a-zA-Z0-9]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+```
+
+The last two commands should list no files. Check the full diff for any secret. The empty repo command does not push source. Once checks pass locally, record your actual work.
+
+```powershell
+git commit -m "feat: initialize Twiggy Genie architecture and dataset seeding"
+git tag -a v0.1.0 -m "Catalogue foundation"
+```
+
+Only after explicit push approval run the following.
+
+```powershell
+git push -u origin main
+git push origin v0.1.0
+```
+
+Stop before V0.2 for review. Keep genuine development dates. For eventual deployment import the approved repo into Vercel as Next.js, select Node 24, set the pooled server URL separately per environment, migrate and seed the matching branch from a trusted terminal once, build with npm run build and check the preview before promoting. Do not upload the dataset or direct migration credentials to the browser. V0.1 cannot pass the ordering evaluation.
+
+## Interview walkthrough
+
+|File|How it connects and what to explain|
+|---|---|
+|package.json and package-lock.json|npm ci reproduces dependency resolution. Next App Router renders React, Tailwind styles the page, Lucide provides icons. Defer shadcn controls and AI libraries until their features exist.|
+|scripts/catalogue.ts and scripts/audit.ts|Hashes pin the two source files. Zod checks field types and bounds. A map counts dishes per parent in one pass. Why both? A well-formed row can still point at a missing restaurant.|
+|prisma/schema.prisma and prisma/migrations/20261221_foundation/migration.sql|The schema describes relations. SQL creates real tables and constraints. A foreign key keeps D0001 attached to a real restaurant. A schema alone cannot enforce user authorization.|
+|prisma.config.ts and src/db/client.ts|CLI uses a direct connection. Runtime reuses a small Prisma pg pool per warm process. Avoid a new pool per request.|
+|prisma/seed.ts|Insert parents first and skip existing IDs. Compare all fields before committing. Repeating the operation has the same effect as running once. Conflicting rows cause rollback.|
+|app/layout.tsx, app/page.tsx and app/globals.css|Server component queries selected public fields only. City links change the URL and details expands without a client state store. Omitting descriptions removes an injection path.|
+|tests/catalogue.test.ts and scripts/smoke.mjs|Unit tests corrupt copies in memory. Browser tests exercise the built application. A passing build alone cannot prove the DB connection works.|

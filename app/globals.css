@@ -1,0 +1,66 @@
+@import "tailwindcss";
+body {
+  background: #fffcf8;
+  color: #302016;
+  font-family: Arial, sans-serif;
+}
+.hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: #ffead7;
+  border-radius: 26px;
+  padding: clamp(24px, 5vw, 60px);
+}
+h1 {
+  font: bold clamp(39px, 6vw, 76px)/1 Georgia;
+  letter-spacing: -0.045em;
+  margin: 20px 0;
+}
+em,
+summary {
+  color: #b73502;
+}
+.bowl {
+  position: absolute;
+  right: 6%;
+  top: 5%;
+  width: 32%;
+  height: 90%;
+  transform: rotate(-10deg);
+  color: #ed571a;
+  z-index: -1;
+}
+nav a,
+article {
+  border: 1px solid #eaded4;
+  background: white;
+  border-radius: 20px;
+  padding: 22px;
+}
+nav a {
+  border-radius: 40px;
+  padding: 9px 17px;
+  font-size: 14px;
+}
+nav a:hover,
+nav a[aria-current] {
+  background: #332016;
+  color: white;
+}
+summary {
+  margin-top: 20px;
+  border-top: 1px solid #eee1d9;
+  padding-top: 15px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: bold;
+}
+@media (max-width: 700px) {
+  .bowl {
+    display: none;
+  }
+}

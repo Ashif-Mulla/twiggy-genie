@@ -1,0 +1,14 @@
+# V0.1 verification
+
+Run README steps 1–2. With npm start running, use a second PowerShell window in the project.
+
+```powershell
+npx playwright install chromium
+node scripts/smoke.mjs
+```
+
+Expect Passed 390 and Passed 1280. Each checks 20 restaurant cards, expands 25 menu rows, checks a known injection marker is absent, visits Pune and checks viewport overflow. Missing browser executable means install Chromium as above.
+
+Local evidence on 21 December 2026: migration on empty PostgreSQL, seed twice with full value comparison, nine Vitest cases, ESLint, TypeScript, Next production build and two Chromium widths passed. Linux test host used a standalone Chromium binary via CHROMIUM_PATH and loopback binding. Windows and hosted Neon remain unverified.
+
+Release checks still pending: fresh Windows install, Neon seed, public GitHub creation, owner review and authorized push. Later test all diets and aliases, closed and invalid IDs, multiplied totals, expired/foreign/reused confirmations, edit invalidation, concurrent purchases, cross-user queries, hostile outputs, token failures, remote discovery and multi-turn editing.
