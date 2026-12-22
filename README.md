@@ -84,3 +84,125 @@ Stop before V0.2 for review. Keep genuine development dates. For eventual deploy
 |prisma/seed.ts|Insert parents first and skip existing IDs. Compare all fields before committing. Repeating the operation has the same effect as running once. Conflicting rows cause rollback.|
 |app/layout.tsx, app/page.tsx and app/globals.css|Server component queries selected public fields only. City links change the URL and details expands without a client state store. Omitting descriptions removes an injection path.|
 |tests/catalogue.test.ts and scripts/smoke.mjs|Unit tests corrupt copies in memory. Browser tests exercise the built application. A passing build alone cannot prove the DB connection works.|
+
+## Evaluation Token API
+
+POST /api/eval/token
+
+No existing authentication is required.
+
+```bash
+curl -X POST http://localhost:3000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+Response:
+
+```json
+{
+  "token": "JWT_BEARER_TOKEN"
+}
+```
+
+Each successful request creates a fresh isolated user,
+profile, empty cart and delivery address.
+
+Supported diets: veg, jain, eggetarian, nonveg.
+
+Default delivery coordinates use approximate city centres
+defined in src/commerce/cities.ts.
+
+Allergen aliases are normalized before storage.
+
+Production rate limiting is pending.
+
+## Delivery ETA Calculation
+
+Twiggy Genie calculates deterministic delivery estimates
+using the Haversine geographic distance formula.
+
+Simulation assumptions:
+
+- Earth radius: 6371 km.
+- Average delivery speed: 25 km/h.
+- Road distance multiplier: 1.3.
+- Additional handling time: 3 minutes.
+- Travel time is rounded up to the nearest minute.
+- Items from the same restaurant are prepared in parallel.
+- Multiple quantities are assumed to be prepared in parallel.
+- Restaurant preparation time is the maximum item preparation time.
+- Multiple restaurants are assumed to dispatch independently.
+- Overall cart ETA is the maximum individual delivery ETA.
+
+ETA = preparation time + travel time + handling time.
+
+Delivery deadlines are inclusive.
+
+These estimates are simulated and do not use live traffic,
+restaurant workload or delivery partner availability.
+
+
+
+## V0.2.0 — Authentication, Safety and Commerce
+
+### Implemented Features
+
+- JWT-based authentication using HS256.
+- Secure password hashing using bcrypt.
+- User registration, login and logout.
+- JWT revocation using token versioning.
+- User profiles and delivery addresses.
+- Isolated evaluation users through /api/eval/token.
+- Deterministic dietary and allergen filtering.
+- Budget and spice-level enforcement.
+- Haversine-based delivery ETA calculation.
+- Intelligent restaurant search.
+- Restaurant menu filtering.
+- Shopping cart management.
+- Persistent cart constraints.
+- Serializable database transactions.
+- Cart versioning and transaction rollback.
+- User and address isolation.
+
+### API Endpoints
+
+| Method | Endpoint |
+|---|---|
+| POST | /api/auth/register |
+| POST | /api/auth/login |
+| POST | /api/auth/logout |
+| GET | /api/profile |
+| PATCH | /api/profile |
+| GET | /api/addresses |
+| POST | /api/addresses |
+| POST | /api/eval/token |
+| POST | /api/restaurants/search |
+| POST | /api/restaurants/{id}/menu |
+| GET | /api/cart |
+| POST | /api/cart |
+
+### Verification
+
+- 61 unit tests in the existing test suite.
+- 31 integration tests passed.
+- Production build successful.
+- Search safety checks: zero violations.
+- Budget violation rollback verified.
+- Invalid restaurant and dish IDs rejected.
+
+### Known Limitations
+
+- Delivery ETA is simulated.
+- Cart totals currently include food prices only.
+- Allergen filtering relies on dataset declarations.
+- Production rate limiting is pending.
+- Order confirmation and MCP integration are pending.
+
+### Next Release: V0.3.0
+
+- Secure order confirmation.
+- Order placement.
+- Order cancellation.
+- Order status simulator.
+- Order history.
