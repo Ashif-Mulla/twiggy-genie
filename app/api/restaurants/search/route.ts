@@ -1,3 +1,4 @@
+import { readLimitedJson, RequestSecurityError } from "../../../../src/security/request";
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -64,8 +65,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json()
-      .catch(() => null);
+    const body = await readLimitedJson(request);
 
     const parsed = searchSchema.safeParse(body);
 
@@ -144,6 +144,7 @@ export async function POST(request: Request) {
       }
     );
   } catch (error) {
+    if (error instanceof RequestSecurityError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     if (error instanceof AuthError) {
       return NextResponse.json(
         { error: error.message },

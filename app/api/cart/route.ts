@@ -1,3 +1,4 @@
+import { readLimitedJson, RequestSecurityError } from "../../../src/security/request";
 
 import { NextResponse } from "next/server";
 
@@ -56,6 +57,7 @@ export async function GET(request: Request) {
       }
     );
   } catch (error) {
+    if (error instanceof RequestSecurityError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     return handleError(error);
   }
 }
@@ -64,8 +66,7 @@ export async function POST(request: Request) {
   try {
     const user = await requireUser(request);
 
-    const body = await request.json()
-      .catch(() => null);
+    const body = await readLimitedJson(request);
 
     const parsed = cartActionSchema.safeParse(body);
 
@@ -98,6 +99,7 @@ export async function POST(request: Request) {
       }
     );
   } catch (error) {
+    if (error instanceof RequestSecurityError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     return handleError(error);
   }
 }

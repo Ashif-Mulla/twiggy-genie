@@ -1,3 +1,4 @@
+import { readLimitedJson, RequestSecurityError } from "../../../src/security/request";
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -14,6 +15,7 @@ const addressSchema = z.object({
 }).strict();
 
 function handleError(error: unknown) {
+  if (error instanceof RequestSecurityError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
   if (error instanceof AuthError) {
     return NextResponse.json(
       { error: error.message },
@@ -48,7 +50,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const user = await requireUser(request);
-    const body = await request.json().catch(() => null);
+    const body = await readLimitedJson(request);
     const parsed = addressSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -80,4 +82,3 @@ export async function POST(request: Request) {
     return handleError(error);
   }
 }
-

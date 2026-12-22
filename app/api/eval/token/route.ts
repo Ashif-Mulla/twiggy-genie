@@ -1,4 +1,12 @@
+import {
+    enforceRateLimit,
+    RateLimitError,
+    rateLimitHeaders,
+  } from "../../../../src/security/rate-limit";
 
+  import {
+    getClientIdentifier,
+  } from "../../../../src/security/client-ip";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -13,6 +21,17 @@ import {
 import {
   normalizeAllergens,
 } from "../../../../src/commerce/allergens";
+
+import {
+  readLimitedJson,
+  MAX_API_BODY_BYTES,
+  RequestSecurityError,
+  safeErrorLog,
+} from "../../../../src/security/request";
+
+export const runtime = "nodejs";
+
+export const dynamic = "force-dynamic";
 
 const evalSchema = z.object({
   diet: z.enum([
@@ -41,19 +60,41 @@ const evalSchema = z.object({
   }).strict().optional(),
 }).strict();
 
+function jsonResponse(
+  data: unknown,
+  status: number
+) {
+  return NextResponse.json(data, {
+    status,
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
 export async function POST(request: Request) {
   try {
-    const body = await request.json().catch(() => null);
+    await enforceRateLimit(
+        "evaluation",
+        getClientIdentifier(request)
+      );
+    // Reject oversized or malformed requests.
+
+    const body = await readLimitedJson(
+      request,
+      MAX_API_BODY_BYTES
+    );
 
     const parsed = evalSchema.safeParse(body);
 
     if (!parsed.success) {
-      return NextResponse.json(
+      return jsonResponse(
         {
           error: "Invalid evaluation profile",
           details: parsed.error.flatten().fieldErrors,
         },
-        { status: 400 }
+        400
       );
     }
 
@@ -66,9 +107,9 @@ export async function POST(request: Request) {
     } = parsed.data;
 
     if (!isSupportedCity(city)) {
-      return NextResponse.json(
+      return jsonResponse(
         { error: "Unsupported city" },
-        { status: 400 }
+        400
       );
     }
 
@@ -93,12 +134,12 @@ export async function POST(request: Request) {
       );
 
     if (unsupportedAllergens.length > 0) {
-      return NextResponse.json(
+      return jsonResponse(
         {
           error: "Unsupported allergens",
           allergens: unsupportedAllergens,
         },
-        { status: 400 }
+        400
       );
     }
 
@@ -106,6 +147,8 @@ export async function POST(request: Request) {
       label: `${city} Default Evaluation Address`,
       ...CITY_COORDINATES[city],
     };
+
+    // Create an independent evaluation account.
 
     const user = await db.user.create({
       data: {
@@ -138,19 +181,41 @@ export async function POST(request: Request) {
       user.tokenVersion
     );
 
-    return NextResponse.json(
-      { token },
-      {
-        status: 200,
-        headers: {
-          "Cache-Control": "no-store",
-        },
+    // Preserve the evaluation API response contract.
+
+    return jsonResponse({ token }, 200);
+
+  } catch (error) {
+    if (error instanceof RateLimitError) {
+        return NextResponse.json(
+          {
+            error: error.message,
+            code: error.code,
+          },
+          {
+            status: 429,
+            headers: {
+              ...rateLimitHeaders(error.result),
+              "Cache-Control": "no-store",
+            },
+          }
+        );
       }
-    );
-  } catch {
-    return NextResponse.json(
+    if (error instanceof RequestSecurityError) {
+      return jsonResponse(
+        {
+          error: error.message,
+          code: error.code,
+        },
+        error.status
+      );
+    }
+
+    safeErrorLog("EVAL_TOKEN_ERROR", error);
+
+    return jsonResponse(
       { error: "Evaluation token creation failed" },
-      { status: 500 }
+      500
     );
   }
 }

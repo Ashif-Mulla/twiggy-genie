@@ -1,5 +1,5 @@
 
-import { normalizeAllergens } from "./allergens";
+import { normalizeAllergens, unknownAllergens } from "./allergens";
 
 export type Diet =
   | "veg"
@@ -120,6 +120,9 @@ export function validateDish(
     ...(constraints.allergens ?? []),
   ];
 
+  for (const allergen of unknownAllergens(excludedAllergens)) {
+    violations.push(`UNKNOWN_ALLERGEN:${allergen}`);
+  }
   const conflicts = findAllergenConflicts(
     excludedAllergens,
     dish.allergens

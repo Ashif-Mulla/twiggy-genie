@@ -1,6 +1,6 @@
 {
   "name": "twiggy-genie",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -19,6 +19,7 @@
     "migrate": "prisma migrate deploy"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "3.0.3",

@@ -7,6 +7,9 @@ import {
   AuthError,
 } from "../../../src/auth/session";
 
+import { normalizeAllergens } from "../../../src/commerce/allergens";
+import { readLimitedJson, RequestSecurityError } from "../../../src/security/request";
+
 const profileSchema = z.object({
   diet: z.enum([
     "veg",
@@ -30,6 +33,7 @@ const profileSchema = z.object({
 );
 
 function handleError(error: unknown) {
+  if (error instanceof RequestSecurityError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
   if (error instanceof AuthError) {
     return NextResponse.json(
       { error: error.message },
@@ -72,7 +76,7 @@ export async function PATCH(request: Request) {
     const user = await requireUser(request);
     const db = database();
 
-    const body = await request.json().catch(() => null);
+    const body = await readLimitedJson(request);
     const parsed = profileSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -111,9 +115,10 @@ export async function PATCH(request: Request) {
       });
 
       const knownAllergens = new Set(
-        dishes.flatMap((dish) => dish.allergens)
+        normalizeAllergens(dishes.flatMap((dish) => dish.allergens))
       );
 
+      data.allergens = normalizeAllergens(data.allergens);
       const unknown = data.allergens.filter(
         (allergen) => !knownAllergens.has(allergen)
       );

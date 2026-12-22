@@ -136,7 +136,7 @@ type Transaction = Parameters<
   >[0]
 >[0];
 
-async function buildCart(
+export async function buildCart(
   tx: Transaction,
   userId: string
 ) {

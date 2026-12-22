@@ -12,3 +12,6 @@ Expect Passed 390 and Passed 1280. Each checks 20 restaurant cards, expands 25 m
 Local evidence on 21 December 2026: migration on empty PostgreSQL, seed twice with full value comparison, nine Vitest cases, ESLint, TypeScript, Next production build and two Chromium widths passed. Linux test host used a standalone Chromium binary via CHROMIUM_PATH and loopback binding. Windows and hosted Neon remain unverified.
 
 Release checks still pending: fresh Windows install, Neon seed, public GitHub creation, owner review and authorized push. Later test all diets and aliases, closed and invalid IDs, multiplied totals, expired/foreign/reused confirmations, edit invalidation, concurrent purchases, cross-user queries, hostile outputs, token failures, remote discovery and multi-turn editing.
+
+## V0.3 hardening
+Run `npm run lint`, `npm run typecheck`, `npm test`, `npm audit`, `npm run build` and all existing integration scripts. New hardening tests cover aliases, unknown exclusions, cart input modes and catalogue description exclusion. Run `node --import tsx scripts/v03-maintenance.ts` manually to prune expired counters.

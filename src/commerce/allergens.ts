@@ -1,5 +1,6 @@
 
 const ALLERGEN_ALIASES: Record<string, string> = {
+    milk: "dairy",
     peanuts: "peanut",
     groundnut: "peanut",
     groundnuts: "peanut",
@@ -15,7 +16,7 @@ const ALLERGEN_ALIASES: Record<string, string> = {
     soybean: "soy",
     soya: "soy",
   };
-  
+
   export function normalizeAllergen(
     value: string
   ): string {
@@ -23,7 +24,7 @@ const ALLERGEN_ALIASES: Record<string, string> = {
       .trim()
       .toLowerCase()
       .replace(/[\s-]+/g, "_");
-  
+
     return Object.prototype.hasOwnProperty.call(
       ALLERGEN_ALIASES,
       normalized
@@ -31,7 +32,7 @@ const ALLERGEN_ALIASES: Record<string, string> = {
       ? ALLERGEN_ALIASES[normalized]
       : normalized;
   }
-  
+
   export function normalizeAllergens(
     allergens: string[]
   ): string[] {
@@ -41,4 +42,10 @@ const ALLERGEN_ALIASES: Record<string, string> = {
       ),
     ].sort();
   }
-  
+
+// Vocabulary verified against the supplied v1 catalogue.
+export const KNOWN_ALLERGENS = ["dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree_nut"] as const;
+export function unknownAllergens(values: string[]): string[] {
+  const known = new Set<string>(KNOWN_ALLERGENS);
+  return normalizeAllergens(values).filter(value => !known.has(value));
+}

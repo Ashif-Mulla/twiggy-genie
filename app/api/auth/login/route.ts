@@ -1,36 +1,87 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
+
 import { database } from "../../../../src/db/client";
 import { verifyPassword } from "../../../../src/auth/password";
 import { createToken } from "../../../../src/auth/jwt";
 
+import {
+  enforceRateLimit,
+  RateLimitError,
+  rateLimitHeaders,
+} from "../../../../src/security/rate-limit";
+
+import {
+  getClientIdentifier,
+} from "../../../../src/security/client-ip";
+
+import {
+  readLimitedJson,
+  RequestSecurityError,
+  safeErrorLog,
+} from "../../../../src/security/request";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 const loginSchema = z.object({
-  email: z.string().trim().email().max(254)
-    .transform((value) => value.toLowerCase()),
+  email: z.string().trim().toLowerCase().email(),
 
   password: z.string().min(1).refine(
-    (value) => Buffer.byteLength(value, "utf8") <= 72,
-    "Invalid password length"
+    (password) =>
+      Buffer.byteLength(password, "utf8") <= 72,
+    "Password is too long"
   ),
-});
+}).strict();
+
+function jsonResponse(
+  data: unknown,
+  status: number,
+  headers: Record<string, string> = {}
+) {
+  return NextResponse.json(data, {
+    status,
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      ...headers,
+    },
+  });
+}
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json().catch(() => null);
+    // Distributed rate limiting.
+
+    const rateLimit = await enforceRateLimit(
+      "login",
+      getClientIdentifier(request)
+    );
+
+    // Secure JSON parsing.
+
+    const body = await readLimitedJson(request);
+
     const parsed = loginSchema.safeParse(body);
 
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Invalid login data" },
-        { status: 400 }
+      return jsonResponse(
+        {
+          success: false,
+          error: "Invalid login details",
+        },
+        400
       );
     }
 
     const { email, password } = parsed.data;
 
-    const user = await database().user.findUnique({
+    const db = database();
+
+    const user = await db.user.findUnique({
       where: { email },
+
       select: {
         id: true,
         email: true,
@@ -41,9 +92,12 @@ export async function POST(request: Request) {
     });
 
     if (!user || !user.passwordHash) {
-      return NextResponse.json(
-        { error: "Invalid email or password" },
-        { status: 401 }
+      return jsonResponse(
+        {
+          success: false,
+          error: "Invalid email or password",
+        },
+        401
       );
     }
 
@@ -53,9 +107,12 @@ export async function POST(request: Request) {
     );
 
     if (!validPassword) {
-      return NextResponse.json(
-        { error: "Invalid email or password" },
-        { status: 401 }
+      return jsonResponse(
+        {
+          success: false,
+          error: "Invalid email or password",
+        },
+        401
       );
     }
 
@@ -64,26 +121,55 @@ export async function POST(request: Request) {
       user.tokenVersion
     );
 
-    return NextResponse.json(
+    return jsonResponse(
       {
         success: true,
         message: "Login successful",
+        token,
+
         user: {
           id: user.id,
           email: user.email,
           profile: user.profile,
         },
-        token,
       },
-      {
-        status: 200,
-        headers: { "Cache-Control": "no-store" },
-      }
+      200,
+      rateLimitHeaders(rateLimit)
     );
-  } catch {
-    return NextResponse.json(
-      { error: "Login failed" },
-      { status: 500 }
+
+  } catch (error) {
+
+    if (error instanceof RateLimitError) {
+      return jsonResponse(
+        {
+          success: false,
+          error: error.message,
+          code: error.code,
+        },
+        429,
+        rateLimitHeaders(error.result)
+      );
+    }
+
+    if (error instanceof RequestSecurityError) {
+      return jsonResponse(
+        {
+          success: false,
+          error: error.message,
+          code: error.code,
+        },
+        error.status
+      );
+    }
+
+    safeErrorLog("AUTH_LOGIN_ERROR", error);
+
+    return jsonResponse(
+      {
+        success: false,
+        error: "Login failed",
+      },
+      500
     );
   }
 }

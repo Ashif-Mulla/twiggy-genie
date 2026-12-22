@@ -214,3 +214,12 @@ model PreferenceMemory {
 
   @@id([userId, key])
 }
+
+model RateLimit {
+  key         String   @id
+  count       Int      @default(0)
+  windowStart DateTime
+  expiresAt   DateTime
+
+  @@index([expiresAt])
+}

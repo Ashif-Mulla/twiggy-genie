@@ -206,3 +206,54 @@ restaurant workload or delivery partner availability.
 - Order cancellation.
 - Order status simulator.
 - Order history.
+
+
+## MCP Order Confirmation
+
+External MCP clients must display the order preview
+and obtain explicit human approval before invoking
+place_order.
+
+The initial request to order food does not constitute
+approval of a specific cart.
+
+### Orders up to INR 2000
+
+1. Call preview_order.
+2. Display the exact order summary.
+3. Obtain explicit user approval.
+4. Call place_order with confirmationId,
+   approved=true and action=place.
+
+### Orders above INR 2000
+
+1. Call preview_order.
+2. Display the order summary.
+3. Obtain first explicit approval.
+4. Call place_order with action=confirm_high_value.
+5. Receive a new confirmation ID.
+6. Obtain second explicit approval.
+7. Call place_order with the new confirmation ID
+   and action=place.
+
+### Backend guarantees
+
+- Cryptographically random confirmation IDs.
+- Five-minute expiration.
+- Single-use confirmation tokens.
+- User ownership validation.
+- Cart and profile revision validation.
+- Exact order snapshot validation.
+- Transactional order placement.
+- Duplicate order prevention.
+
+### Trust boundary
+
+External MCP clients are responsible for obtaining
+actual human consent. The approved argument is
+a client assertion, not independent proof of consent.
+
+Genie's native interface must enforce approval outside
+the LLM tool-calling loop.
+
+All orders and delivery events are simulated.
