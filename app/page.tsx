@@ -37,7 +37,7 @@ export default async function Page({
       <header className="flex items-center gap-2 py-6">
         <Soup size={34} color="#e94b0c" />
         <strong className="text-2xl tracking-tight">Twiggy Genie</strong>
-        <span className="ml-auto text-sm">Menu preview</span>
+        <Link className="ml-auto rounded-full bg-orange-600 px-5 py-3 font-bold text-white" href="/genie">Chat with Genie →</Link>
       </header>
       <section className="hero">
         <div className="flex items-center gap-2 text-sm font-bold uppercase tracking-widest">
@@ -48,7 +48,7 @@ export default async function Page({
           What’s cooking in <br />
           <em>{city}?</em>
         </h1>
-        <p>Explore menus and prices. Ordering is coming later.</p>
+        <p>Explore menus and prices, or chat with Genie to build your order.</p>
         <Soup className="bowl" strokeWidth={1.2} />
       </section>
       <nav aria-label="Choose city" className="my-6 flex flex-wrap gap-2">

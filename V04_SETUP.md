@@ -1,0 +1,9 @@
+# V0.4 Genie implementation candidate
+
+Overlay these files on the clean v0.3.0 checkout. No new dependencies or migrations. Do not overwrite .env. Add GEMINI_API_KEY and GEMINI_MODEL=gemini-3.5-flash-lite locally; model availability depends on your Google account. Open /genie after npm run dev. Register or sign in. New registrations create a simulated city-centre address. Existing accounts need an address to preview. The browser keeps its bearer token in memory; reload requires sign-in.
+
+Genie calls the actual authenticated MCP route through an in-process Request/Response adapter. Six tools are available to Gemini. Placement and cancellation are intentionally withheld from the model; explicit UI controls call existing commerce REST endpoints (same service implementations). High-value approval uses two clicks. Tool results are redacted before model context and trace storage. Chat history and recent orders are user-scoped in PostgreSQL. NDJSON streams tool activity and final text, not token-by-token model output.
+
+Run npm run lint, npm run typecheck, npm test, npm run build. Then test registration, login, profile, chat, tool traces, cart editing, preview, normal and high-value confirmation, tracking, cancellation, history and a second account. Check provider errors and malicious prompts. Do not release until verified.
+
+Known limitations: provider/API and actual runtime untested in the packaging environment. Model interpretation of natural-language constraints is not independently guaranteed; permanent profile restrictions and structured cart constraints remain deterministic. No dedicated preference-memory writes, token-level streaming, address selection, cross-tab turn serialization, or exact competition contract audit yet. Recent orders provide basic preference context. Explicit UI clicks are not cryptographic proof of human presence. Existing V0.3 tests should be rerun before final release. No Vercel deployment in this package.
