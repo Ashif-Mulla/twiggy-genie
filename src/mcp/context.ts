@@ -43,6 +43,10 @@ export async function getCommerceContext(
     );
   }
 
+  const cart = await db.cart.findUnique({where: {userId}, select: {constraints: true}});
+  const saved = cart?.constraints;
+  const selected = saved && typeof saved === "object" && !Array.isArray(saved) && typeof saved.addressId === "string" ? saved.addressId : undefined;
+  addressId = addressId ?? selected;
   const address = addressId
     ? await db.address.findFirst({
         where: {

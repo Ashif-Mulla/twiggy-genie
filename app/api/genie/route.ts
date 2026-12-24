@@ -138,10 +138,13 @@ export async function POST(request: Request) {
                 emit({type:"tool",name:fn.name,status:"running"});
                 let toolArgs: unknown = args.data;
                 if (fn.name === "search_restaurants" || fn.name === "get_menu") {
-                  toolArgs = mergeLimits(args.data as import("../../../src/genie/constraints").Limits, limits);
+                  const searchArgs = fn.name === "search_restaurants"
+                    ? agentTools.search_restaurants.parse(args.data)
+                    : agentTools.get_menu.parse(args.data);
+                  toolArgs = {...mergeLimits(searchArgs, limits), addressId:undefined};
                 } else if (fn.name === "add_to_cart") {
                   const edit = agentTools.add_to_cart.parse(args.data);
-                  if (edit.mode === "add" || edit.mode === "set") toolArgs = {...edit,constraints:mergeLimits({...edit.constraints,addressId:undefined},limits)};
+                  if (edit.mode === "add" || edit.mode === "set") toolArgs = {...edit,constraints:{...mergeLimits(edit.constraints??{},limits),addressId:undefined}};
                 }
                 result=await callMcp(request,fn.name,toolArgs);
               }

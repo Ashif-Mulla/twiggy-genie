@@ -77,6 +77,11 @@ export const cartActionSchema =
     }).strict(),
 
     z.object({
+      action: z.literal("select_address"),
+      addressId: z.string().uuid(),
+    }).strict(),
+
+    z.object({
       action: z.literal("clear"),
     }).strict(),
   ]);
@@ -342,6 +347,10 @@ export async function mutateCart(
             previousConstraints,
             action.constraints
           );
+        }
+
+        if (action.action === "select_address") {
+          constraints = {...previousConstraints, addressId: action.addressId};
         }
 
         if (action.action === "clear") {

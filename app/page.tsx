@@ -42,16 +42,16 @@ export default async function Page({
       <section className="hero">
         <div className="flex items-center gap-2 text-sm font-bold uppercase tracking-widest">
           <MapPin size={16} />
-          City guide
+          AI-powered food discovery · {city}
         </div>
         <h1>
           What’s cooking in <br />
           <em>{city}?</em>
         </h1>
-        <p>Explore menus and prices, or chat with Genie to build your order.</p>
-        <Soup className="bowl" strokeWidth={1.2} />
+        <p>Discover local favourites, compare menus and let Genie find a meal that fits your preferences.</p>
+        <div className="hero-actions"><Link href="/genie">Find my next meal →</Link><span>Simulated ordering · No payments</span></div><Soup className="bowl" strokeWidth={1.2} />
       </section>
-      <nav aria-label="Choose city" className="my-6 flex flex-wrap gap-2">
+      <p className="city-label">Explore by city</p><nav aria-label="Choose city" className="my-6 flex flex-wrap gap-2">
         {cities.map((c) => (
           <Link
             key={c}
@@ -76,7 +76,7 @@ export default async function Page({
           </h2>
           <div className="grid items-start gap-4 md:grid-cols-2 lg:grid-cols-3">
             {rows.map((r) => (
-              <article key={r.id}>
+              <article key={r.id} className="restaurant-card"><div className="cuisine-art" aria-hidden="true"><Soup size={44} strokeWidth={1.4}/><span>{r.cuisine}</span></div>
                 <div className="flex justify-between text-sm">
                   <span
                     className={r.is_open ? "text-green-800" : "text-red-800"}
@@ -90,7 +90,7 @@ export default async function Page({
                 </div>
                 <h3 className="mt-5 text-xl font-bold">{r.name}</h3>
                 <p className="text-sm text-stone-600">
-                  {r.cuisine} · {r.id}
+                  {r.cuisine} · {r.dishes.length} dishes
                 </p>
                 <details>
                   <summary>
@@ -115,7 +115,7 @@ export default async function Page({
                       ₹{d.price}
                     </div>
                   ))}
-                </details>
+                </details><Link className="restaurant-link" href="/genie">Ask Genie to order →</Link>
               </article>
             ))}
           </div>
