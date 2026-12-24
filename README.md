@@ -257,3 +257,12 @@ Genie's native interface must enforce approval outside
 the LLM tool-calling loop.
 
 All orders and delivery events are simulated.
+### V0.5 release-candidate verification
+
+The original catalogue and intents remain immutable. With the development server stopped and .env pointing to a test database, run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\v05-verify.ps1
+```
+
+This verifies the final fixes against a temporary local production server, not the public deployment. It writes separate targeted evidence in `eval-results-v05-targeted/`. See EVAL_REPORT.md for the original 40-intent review and limitations. For an explicit single-dish request such as "chicken biryani for two" in a fresh chat, Genie now takes a deterministic MCP path rather than letting the model infer quantity from size. All complex requests continue to use Gemini. An existing cart requires clarification, and orders always require the explicit approval controls.

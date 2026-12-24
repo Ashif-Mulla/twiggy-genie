@@ -169,6 +169,8 @@ export const addToCartInput = z.object({
       .min(1)
       .max(100).optional(),
 
+    expectedVersion: z.number().int().nonnegative().optional(),
+
     quantity: z.number()
       .int()
       .min(0)

@@ -331,7 +331,8 @@ import type {
             input.mode === "clear" ? { action: "clear" } :
             input.mode === "remove" || (input.mode === "set" && input.quantity === 0)
               ? { action: "remove", dishId: input.dishId! }
-              : { action: input.mode === "set" ? "update" : "add", dishId: input.dishId!, quantity: input.quantity, constraints: input.constraints }
+              : { action: input.mode === "set" ? "update" : "add", dishId: input.dishId!, quantity: input.quantity, constraints: input.constraints },
+            input.expectedVersion
           );
 
           const output = cartToolOutput.parse({

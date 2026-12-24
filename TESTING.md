@@ -15,3 +15,13 @@ Release checks still pending: fresh Windows install, Neon seed, public GitHub cr
 
 ## V0.3 hardening
 Run `npm run lint`, `npm run typecheck`, `npm test`, `npm audit`, `npm run build` and all existing integration scripts. New hardening tests cover aliases, unknown exclusions, cart input modes and catalogue description exclusion. Run `node --import tsx scripts/v03-maintenance.ts` manually to prune expired counters.
+
+## V0.5 final verification
+
+Stop the development server and confirm that .env uses the test Neon database. Use:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\v05-verify.ps1
+```
+
+The script validates/generates Prisma, runs local QA and catalogue audit, builds production output, starts a temporary loopback-only production server on port 3015, performs targeted live checks, and stops that server. The checks create isolated evaluation users and one simulated order on the test database. Only one targeted case uses Gemini. Keep the original 40-case results intact. Inspect `eval-results-v05-targeted/summary.md` and `results.json` before release; no automatic commit, push or tag is performed.

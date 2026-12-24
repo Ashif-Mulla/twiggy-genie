@@ -11,7 +11,7 @@ export async function fetchWithRetry(send: () => Promise<Response>, signal: Abor
   for (let attempt = 0; ; attempt++) {
     signal.throwIfAborted();
     const response = await send();
-    if (!retryableStatus(response.status) || attempt >= 2) return response;
+    if (response.status === 429 || !retryableStatus(response.status) || attempt >= 2) return response;
     const header = response.headers.get("Retry-After");
     const seconds = header === null ? NaN : Number(header);
     const delay = Number.isFinite(seconds) ? seconds * 1000 : header ? Date.parse(header) - Date.now() : 0;

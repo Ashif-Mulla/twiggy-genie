@@ -304,7 +304,8 @@ export async function getCart(userId: string) {
 
 export async function mutateCart(
   userId: string,
-  action: CartAction
+  action: CartAction,
+  expectedVersion?: number
 ) {
   const db = database();
 
@@ -320,6 +321,10 @@ export async function mutateCart(
             "Cart not found",
             404
           );
+        }
+
+        if (expectedVersion !== undefined && cart.version !== expectedVersion) {
+          throw new CartError("Cart changed. Review your cart before retrying.");
         }
 
         const previousConstraints =
