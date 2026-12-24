@@ -266,3 +266,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\v05-verify.ps1
 ```
 
 This verifies the final fixes against a temporary local production server, not the public deployment. It writes separate targeted evidence in `eval-results-v05-targeted/`. See EVAL_REPORT.md for the original 40-intent review and limitations. For an explicit single-dish request such as "chicken biryani for two" in a fresh chat, Genie now takes a deterministic MCP path rather than letting the model infer quantity from size. All complex requests continue to use Gemini. An existing cart requires clarification, and orders always require the explicit approval controls.
+
+## Production deployment
+
+Live demo: https://twiggy-genie-drab-ten.vercel.app — see [V0.7 verification and deployment notes](V07_VERIFY.md).

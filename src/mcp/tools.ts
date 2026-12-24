@@ -300,6 +300,7 @@ import type {
           "search or menu retrieval. Quantity defaults to one. " +
           "All dietary, allergy, budget, restaurant availability " +
           "and delivery constraints are enforced by the backend. " +
+          "Pass the original search budget, minSpiceLevel, maxEtaMinutes, allergens and addressId in constraints when adding or setting. Searches are read-only and do not persist filters. " +
           "Existing cart constraints cannot be weakened. " +
           "Modes: add increments, set replaces quantity (zero removes), remove deletes a line, clear empties the cart. " +
           "Editing does not place an order. " +
