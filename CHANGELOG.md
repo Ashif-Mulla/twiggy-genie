@@ -7,3 +7,9 @@
 - Strip untrusted restaurant descriptions from model traces and avoid unsupported dietary guarantees.
 - Measure returned Gemini token usage; add quantity assertion and targeted regression runner.
 - Record the prior full-run human-style assessment separately from automated results. Live targeted verification remains the release gate.
+
+## 0.8.0 — Shopping experience bug fixes
+- Fresh authenticated shopping session and cart reset.
+- Flexible explicit manual cart edits; strict evaluation defaults and allergy/availability/consent checks retained.
+- Current-prompt dietary and budget filters, grounded Add + food cards, grouped diet labels, private tool traces, responsive mobile cart.
+- Regression, database and local HTTP/browser smoke tests.

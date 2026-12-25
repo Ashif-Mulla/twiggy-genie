@@ -36,6 +36,8 @@ export interface SafetyRestaurant {
 }
 
 export interface SafetyConstraints {
+  foodType?: FoodType;
+  jainOnly?: boolean;
   budget?: number;
   minSpiceLevel?: number;
   allergens?: string[];
@@ -111,7 +113,7 @@ export function validateDish(
 ): SafetyResult {
   const violations: string[] = [];
 
-  if (!isDietCompatible(profile.diet, dish)) {
+  if ((constraints.jainOnly && !dish.jain_friendly) || (constraints.foodType !== undefined && dish.veg_type !== constraints.foodType) || !isDietCompatible(profile.diet, dish)) {
     violations.push("DIET_VIOLATION");
   }
 

@@ -1,0 +1,102 @@
+import "dotenv/config";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { database } from "../src/db/client";
+import { getCart, mutateCart } from "../src/commerce/cart";
+import { previewOrder, confirmHighValueOrder, placeOrder } from "../src/commerce/orders";
+import { searchRestaurants } from "../src/commerce/search";
+import { getRestaurantMenu } from "../src/commerce/menu";
+import { startFreshShoppingSession } from "../src/auth/start-session";
+
+if (process.env.V08_TEST_DATABASE !== "YES") throw new Error("Run only with a disposable TEST database. Set V08_TEST_DATABASE=YES after verifying your connection.");
+const db=database();
+const id=randomUUID();
+const secondId=randomUUID();
+const addressId=randomUUID();
+const ownerIds=[id,secondId];
+let passed=0;
+function pass(message:string){console.log("[PASS]",message);passed++;}
+try {
+  for (const userId of ownerIds) await db.user.create({data:{id:userId,email:`v08-${userId}@example.invalid`,profile:{create:{diet:"veg",city:"Bengaluru",allergens:["peanut"],budget:300}},cart:{create:{}}}});
+  await db.address.create({data:{id:addressId,userId:id,label:"Test",lat:12.9716,lng:77.5946}});
+  const dish=await db.dish.findUniqueOrThrow({where:{id:"D2118"}});
+  assert.equal(dish.price,272);
+  await mutateCart(id,{action:"add",dishId:dish.id,quantity:1,constraints:{budget:300,maxEtaMinutes:30,minSpiceLevel:2,allergens:["peanut"]}});
+  await assert.rejects(mutateCart(id,{action:"add",dishId:dish.id,quantity:1}),/violates/);
+  assert.equal((await getCart(id)).total,272);
+  pass("Strict MCP/API budget enforcement and rollback unchanged");
+  const oldPreview=await previewOrder(id);
+  const oldVersion=(await getCart(id)).version;
+  const oldTokenVersion=(await db.user.findUniqueOrThrow({where:{id}})).tokenVersion;
+  const newTokenVersion=await startFreshShoppingSession(id);
+  assert.equal(newTokenVersion,oldTokenVersion+1);
+  const empty=await getCart(id);
+  assert.equal(empty.itemCount,0); assert.equal(empty.total,0);
+  assert.ok(empty.version>oldVersion);
+  assert.deepEqual(empty.constraints,{});
+  await assert.rejects(placeOrder(id,oldPreview.confirmationId,true));
+  assert.equal((await db.userProfile.findUniqueOrThrow({where:{userId:id}})).budget,300);
+  assert.equal(await db.address.count({where:{userId:id}}),1);
+  pass("Fresh login empties cart, revokes token and previews, preserves profile/address");
+  await mutateCart(id,{action:"add",dishId:dish.id,quantity:1,constraints:{budget:300,minSpiceLevel:2,maxEtaMinutes:30,allergens:["peanut"]}});
+  const manual=await mutateCart(id,{action:"add",dishId:dish.id,quantity:1},undefined,"manual");
+  assert.equal(manual.total,544); assert.equal(manual.valid,true); assert.equal(manual.budget,null); assert.equal(manual.itemCount,2);
+  assert.equal((await getCart(id)).total,544); assert.equal((await getCart(secondId)).itemCount,0);
+  pass("Manual add releases stale spending cap and updates only owner's authoritative cart");
+  const nonveg=await db.dish.findFirstOrThrow({where:{veg_type:"nonveg",NOT:{allergens:{has:"peanut"}},restaurant:{city:"Bengaluru",is_open:true}}});
+  const choice=await mutateCart(id,{action:"add",dishId:nonveg.id,quantity:1},undefined,"manual");
+  assert.ok(choice.items.some(item=>item.veg_type==="nonveg"));
+  pass("Manual user can explicitly choose nonveg despite saved vegetarian preference");
+  const allergen=await db.dish.findFirstOrThrow({where:{allergens:{has:"peanut"},restaurant:{city:"Bengaluru",is_open:true}}});
+  const closed=await db.dish.findFirstOrThrow({where:{restaurant:{city:"Bengaluru",is_open:false}}});
+  const other=await db.dish.findFirstOrThrow({where:{restaurant:{city:{not:"Bengaluru"},is_open:true}}});
+  for(const bad of [allergen,closed,other]) await assert.rejects(mutateCart(id,{action:"add",dishId:bad.id,quantity:1},undefined,"manual"),/violates/);
+  assert.equal((await getCart(id)).version,choice.version);
+  pass("Allergens, closed restaurants and other cities still rejected, with rollback");
+  await mutateCart(id,{action:"remove",dishId:nonveg.id},undefined,"manual");
+  await mutateCart(id,{action:"update",dishId:dish.id,quantity:1},undefined,"manual");
+  assert.equal((await getCart(id)).total,272);
+  pass("Remove and quantity decrease persist");
+  const big=await mutateCart(id,{action:"update",dishId:dish.id,quantity:8},undefined,"manual");
+  assert.equal(big.total,2176);
+  const high=await previewOrder(id);
+  assert.equal(high.preview.total,2176);
+  assert.equal(high.requiresAdditionalConfirmation,true);
+  await assert.rejects(placeOrder(id,high.confirmationId,true));
+  const second=await confirmHighValueOrder(id,high.confirmationId,true);
+  const placed=await placeOrder(id,second.confirmationId,true);
+  assert.equal(placed.total,2176);
+  assert.equal((await getCart(id)).itemCount,0);
+  await assert.rejects(placeOrder(id,second.confirmationId,true));
+  pass("Manual high-value order still requires two explicit approvals and rejects replay");
+  await startFreshShoppingSession(id);
+  assert.equal(await db.order.count({where:{userId:id}}),1);
+  pass("Login reset retains completed orders");
+  const profile={diet:"nonveg" as const,city:"Bengaluru",allergens:["peanut"],budget:null};
+  const destination={lat:12.9716,lng:77.5946};
+  for(const foodType of ["veg","nonveg","egg"] as const){
+    const result=await searchRestaurants(profile,destination,{foodType,budget:500,limit:5});
+    const dishes=result.restaurants.flatMap(r=>r.dishes);
+    assert.ok(dishes.length); assert.ok(dishes.every(d=>d.veg_type===foodType && d.price<=500 && !d.allergens.includes("peanut")));
+    const menu=await getRestaurantMenu(result.restaurants[0].id,profile,destination,{foodType});
+    assert.ok(menu.success && menu.dishes.length && menu.dishes.every(d=>d.veg_type===foodType));
+    pass(`Exact ${foodType} search and menu filtering`);
+  }
+  console.log(`V0.8 SHOPPING INTEGRATION: ${passed} passed`);
+} finally {
+  // Delete only the two synthetic accounts and their dependent fixtures.
+  await db.$transaction(async tx=>{
+    const orders=await tx.order.findMany({where:{userId:{in:ownerIds}},select:{id:true}});
+    const orderIds=orders.map(o=>o.id);
+    await tx.orderStatusEvent.deleteMany({where:{orderId:{in:orderIds}}});
+    await tx.orderItem.deleteMany({where:{orderId:{in:orderIds}}});
+    await tx.order.deleteMany({where:{userId:{in:ownerIds}}});
+    await tx.orderConfirmation.deleteMany({where:{userId:{in:ownerIds}}});
+    await tx.cartItem.deleteMany({where:{userId:{in:ownerIds}}});
+    await tx.cart.deleteMany({where:{userId:{in:ownerIds}}});
+    await tx.address.deleteMany({where:{userId:{in:ownerIds}}});
+    await tx.userProfile.deleteMany({where:{userId:{in:ownerIds}}});
+    await tx.user.deleteMany({where:{id:{in:ownerIds}}});
+  });
+  await db.$disconnect();
+}

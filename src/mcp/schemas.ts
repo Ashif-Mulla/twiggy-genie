@@ -5,6 +5,8 @@ import {
     cartConstraintsSchema,
   } from "../commerce/cart";
 export const safetyFilterFields = {
+  foodType: z.enum(["veg", "egg", "nonveg"]).optional(),
+  jainOnly: z.boolean().optional(),
   budget: z.number()
     .int()
     .positive()

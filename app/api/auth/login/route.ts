@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { database } from "../../../../src/db/client";
 import { verifyPassword } from "../../../../src/auth/password";
+import { startFreshShoppingSession } from "../../../../src/auth/start-session";
 import { createToken } from "../../../../src/auth/jwt";
 
 import {
@@ -116,10 +117,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const token = await createToken(
-      user.id,
-      user.tokenVersion
-    );
+    // Start a new shopping session, not a continuation of the previous cart.
+    // Revoking older tokens prevents a stale tab from using the previous login.
+    const newVersion = await startFreshShoppingSession(user.id);
+    const token = await createToken(user.id, newVersion);
 
     return jsonResponse(
       {

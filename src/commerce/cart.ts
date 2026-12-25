@@ -24,6 +24,8 @@ import {
 } from "./cities";
 
 export const cartConstraintsSchema = z.object({
+  foodType: z.enum(["veg", "egg", "nonveg"]).optional(),
+  jainOnly: z.boolean().optional(),
   budget: z.number().int().positive()
     .max(100000).optional(),
 
@@ -39,6 +41,9 @@ export const cartConstraintsSchema = z.object({
 
   addressId: z.string().uuid().optional(),
 }).strict();
+
+const storedConstraintsSchema = cartConstraintsSchema.extend({ shopping: z.literal(true).optional() });
+export type CartPolicy = "strict" | "shopping" | "manual";
 
 export type CartConstraints = z.infer<
   typeof cartConstraintsSchema
@@ -90,10 +95,20 @@ export type CartAction = z.infer<
   typeof cartActionSchema
 >;
 
+export function manualConstraints(previous: CartConstraints): CartConstraints {
+  return {
+    ...(previous.addressId ? { addressId: previous.addressId } : {}),
+    ...(previous.allergens?.length ? { allergens: previous.allergens } : {}),
+  };
+}
+
 function mergeConstraints(
   previous: CartConstraints,
   incoming: CartConstraints = {}
 ): CartConstraints {
+  if (previous.foodType && incoming.foodType && previous.foodType !== incoming.foodType) {
+    throw new CartError("Cart food type conflicts with the new request; clear the cart first.");
+  }
   const budget = getEffectiveBudget(
     previous.budget ?? null,
     incoming.budget
@@ -116,6 +131,8 @@ function mergeConstraints(
     incoming.addressId ?? previous.addressId;
 
   return {
+    ...(previous.jainOnly || incoming.jainOnly ? {jainOnly: true} : {}),
+    ...(incoming.foodType ?? previous.foodType ? { foodType: incoming.foodType ?? previous.foodType } : {}),
     ...(budget !== null ? { budget } : {}),
 
     minSpiceLevel: spice,
@@ -176,9 +193,10 @@ export async function buildCart(
     throw new CartError("Cart not found", 404);
   }
 
-  const constraints = cartConstraintsSchema.parse(
-    cart.constraints ?? {}
-  );
+  const stored = storedConstraintsSchema.parse(cart.constraints ?? {});
+  const { shopping, ...constraints } = stored;
+  // Shopping preferences are voluntary; allergies, city and availability are not.
+  const effectiveProfile = shopping ? { ...profile, diet: "nonveg" as const, budget: null } : profile;
 
   if (!isSupportedCity(profile.city)) {
     throw new CartError("Unsupported city", 400);
@@ -207,7 +225,7 @@ export async function buildCart(
 
   for (const item of cart.items) {
     const result = validateDish(
-      profile,
+      effectiveProfile,
       item.dish,
       item.dish.restaurant,
       constraints
@@ -225,7 +243,7 @@ export async function buildCart(
       price: item.dish.price,
       quantity: item.quantity,
     })),
-    profile.budget,
+    effectiveProfile.budget,
     constraints.budget
   );
 
@@ -310,13 +328,19 @@ export async function getCart(userId: string) {
 export async function mutateCart(
   userId: string,
   action: CartAction,
-  expectedVersion?: number
+  expectedVersion?: number,
+  policy: CartPolicy = "strict",
+  tokenVersion?: number
 ) {
   const db = database();
 
   try {
     return await db.$transaction(
       async (tx) => {
+        if (tokenVersion !== undefined) {
+          const user = await tx.user.findUnique({where:{id:userId},select:{tokenVersion:true}});
+          if (!user || user.tokenVersion !== tokenVersion) throw new CartError("Session has changed. Sign in again.",401);
+        }
         const cart = await tx.cart.findUnique({
           where: { userId },
         });
@@ -332,21 +356,27 @@ export async function mutateCart(
           throw new CartError("Cart changed. Review your cart before retrying.");
         }
 
-        const previousConstraints =
-          cartConstraintsSchema.parse(
-            cart.constraints ?? {}
-          );
-
+        const { shopping: wasShopping, ...previousConstraints } = storedConstraintsSchema.parse(cart.constraints ?? {});
+        let shopping = wasShopping;
         let constraints = previousConstraints;
 
         if (
           action.action === "add" ||
           action.action === "update"
         ) {
-          constraints = mergeConstraints(
-            previousConstraints,
-            action.constraints
-          );
+          if (policy === "manual") {
+            // Explicit human cart actions can change spending, spice, ETA and dietary choices.
+            // Never drop an allergy exclusion or the selected delivery address.
+            shopping = true;
+            constraints = manualConstraints(previousConstraints);
+          } else if (policy === "shopping") {
+            shopping = true;
+            constraints = { ...manualConstraints(previousConstraints), ...action.constraints,
+              allergens: normalizeAllergens([...(previousConstraints.allergens ?? []), ...(action.constraints?.allergens ?? [])]) };
+          } else {
+            shopping = undefined;
+            constraints = mergeConstraints(previousConstraints, action.constraints);
+          }
         }
 
         if (action.action === "select_address") {
@@ -355,6 +385,7 @@ export async function mutateCart(
 
         if (action.action === "clear") {
           constraints = {};
+          shopping = undefined;
         }
 
         const locked = await tx.cart.updateMany({
@@ -364,7 +395,7 @@ export async function mutateCart(
           },
           data: {
             version: { increment: 1 },
-            constraints,
+            constraints: { ...constraints, ...(shopping ? { shopping: true } : {}) },
           },
         });
 
@@ -374,6 +405,7 @@ export async function mutateCart(
           );
         }
 
+        let previousQuantity: number | undefined;
         if (
           action.action === "add" ||
           action.action === "update"
@@ -410,6 +442,7 @@ export async function mutateCart(
             );
           }
 
+          previousQuantity = existing?.quantity;
           const quantity =
             action.action === "add"
               ? (existing?.quantity ?? 0) +
@@ -471,6 +504,8 @@ export async function mutateCart(
 
         if (
           !result.valid &&
+          !(policy === "manual" && action.action === "update" &&
+            previousQuantity !== undefined && action.quantity < previousQuantity) &&
           (
             action.action === "add" ||
             action.action === "update"

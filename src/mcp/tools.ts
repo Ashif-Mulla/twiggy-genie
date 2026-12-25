@@ -98,7 +98,7 @@ import type {
 
   export function registerCatalogueTools(
     server: McpServer,
-    userId: string
+    userId: string, shopping = false
   ) {
     // TOOL 1: search_restaurants
 
@@ -139,7 +139,7 @@ import type {
           const context =
             await getCommerceContext(
               userId,
-              addressId
+              addressId, shopping
             );
 
           const result =
@@ -216,7 +216,7 @@ import type {
           const context =
             await getCommerceContext(
               userId,
-              addressId
+              addressId, shopping
             );
 
           const result =
@@ -284,7 +284,7 @@ import type {
 
   export function registerCartTools(
     server: McpServer,
-    userId: string
+    userId: string, shopping = false, tokenVersion?: number
   ) {
     // TOOL 3: add_to_cart
 
@@ -333,7 +333,7 @@ import type {
             input.mode === "remove" || (input.mode === "set" && input.quantity === 0)
               ? { action: "remove", dishId: input.dishId! }
               : { action: input.mode === "set" ? "update" : "add", dishId: input.dishId!, quantity: input.quantity, constraints: input.constraints },
-            input.expectedVersion
+            input.expectedVersion, shopping ? "shopping" : "strict", tokenVersion
           );
 
           const output = cartToolOutput.parse({

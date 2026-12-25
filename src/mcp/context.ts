@@ -18,7 +18,7 @@ export class McpToolError extends Error {
 
 export async function getCommerceContext(
   userId: string,
-  addressId?: string
+  addressId?: string, shopping = false
 ) {
   const db = database();
 
@@ -79,10 +79,10 @@ export async function getCommerceContext(
 
   return {
     profile: {
-      diet: profile.diet,
+      diet: shopping ? "nonveg" as const : profile.diet,
       city: profile.city,
       allergens: profile.allergens,
-      budget: profile.budget,
+      budget: shopping ? null : profile.budget,
     },
 
     destination,

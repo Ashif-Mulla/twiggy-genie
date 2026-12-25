@@ -12,7 +12,7 @@ import {
   } from "./tools";
 
   export function createTwiggyMcpServer(
-    userId: string
+    userId: string, shopping = false, tokenVersion?: number
   ) {
     if (!userId) {
       throw new Error(
@@ -22,12 +22,12 @@ import {
 
     const server = new McpServer({
       name: "twiggy-genie",
-      version: "0.3.0",
+      version: "0.8.0",
     });
 
-    registerCatalogueTools(server, userId);
+    registerCatalogueTools(server, userId, shopping);
 
-    registerCartTools(server, userId);
+    registerCartTools(server, userId, shopping, tokenVersion);
 
     registerOrderTools(server, userId);
 

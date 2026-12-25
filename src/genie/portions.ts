@@ -19,13 +19,13 @@ export function parsePortionRequest(message: string): PortionRequest | undefined
 
 export async function runPortionRequest(
   request: PortionRequest, profileBudget: number | null, limits: Limits,
-  invoke: Invoke, emitPreview: (data: unknown) => void,
+  invoke: Invoke, emitPreview: (data: unknown) => void, shopping = false,
 ): Promise<string> {
   const cartResult = await invoke("view_cart", {});
   const initial = cartToolOutput.safeParse(cartResult.data);
   if (!cartResult.ok || !initial.success) return "I could not read your cart. Please review it before retrying.";
   if (initial.data.cart.items.length) return "Your cart already contains food. Would you like to add these portions to it, or start a new cart?";
-  const budget = Math.min(profileBudget ?? Infinity, limits.budget ?? Infinity, initial.data.cart.budget ?? Infinity);
+  const budget = Math.min(profileBudget ?? Infinity, limits.budget ?? Infinity, (shopping ? null : initial.data.cart.budget) ?? Infinity);
   const perPortion = Math.floor(budget / request.quantity);
   if (perPortion < 1) return "Your current budget cannot cover that quantity. What quantity would you like instead?";
   const found = await invoke("search_restaurants", {

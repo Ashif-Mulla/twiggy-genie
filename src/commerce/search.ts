@@ -4,6 +4,7 @@ import { database } from "../db/client";
 import {
   validateDish,
   type SafetyProfile,
+  type FoodType,
 } from "./safety";
 
 import {
@@ -13,6 +14,8 @@ import {
 } from "./eta";
 
 export interface SearchFilters {
+  foodType?: FoodType;
+  jainOnly?: boolean;
   query?: string;
   cuisine?: string;
   restaurantName?: string;
@@ -127,6 +130,8 @@ export async function searchRestaurants(
             dish,
             restaurant,
             {
+              foodType: filters.foodType,
+              jainOnly: filters.jainOnly,
               budget: filters.budget,
               minSpiceLevel: filters.minSpiceLevel,
               allergens: filters.allergens,

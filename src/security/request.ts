@@ -42,11 +42,20 @@ export function isAllowedOrigin(
       return false;
     }
 
-    const expectedOrigin =
-      new URL(requestUrl).origin;
+    const expected = new URL(requestUrl);
+    const expectedOrigin = expected.origin;
+    // Next may canonicalize a loopback address to localhost when constructing
+    // its request URL. Permit only equivalent loopback origins on the exact
+    // protocol and port, never arbitrary host or forwarded-host headers.
+    const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+    const sameLoopback = loopbackHosts.has(parsedOrigin.hostname) &&
+      loopbackHosts.has(expected.hostname) &&
+      parsedOrigin.protocol === expected.protocol &&
+      parsedOrigin.port === expected.port;
 
     return (
       origin === expectedOrigin ||
+      sameLoopback ||
       allowedOrigins.includes(origin)
     );
   } catch {

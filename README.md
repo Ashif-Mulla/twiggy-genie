@@ -270,3 +270,6 @@ This verifies the final fixes against a temporary local production server, not t
 ## Production deployment
 
 Live demo: https://twiggy-genie-drab-ten.vercel.app — see [V0.7 verification and deployment notes](V07_VERIFY.md).
+
+## V0.8 shopping experience
+Registered Genie web accounts start with an empty cart after each successful login. Manual cart actions use the authenticated shopping endpoint and can exceed optional saved budget/diet preferences; saved allergens, delivery address ownership, city, availability, quantities and explicit order approvals remain checked. The legacy strict commerce/MCP and evaluation paths keep their default constraints. Generic browsing honors current request filters and does not add items automatically. See V08_VERIFY.md for consolidated verification and deployment.

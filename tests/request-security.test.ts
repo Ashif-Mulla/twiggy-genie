@@ -44,6 +44,14 @@ import {
       ).toBe(true);
     });
 
+    it("allows exact loopback aliases used by Next", () => {
+      expect(isAllowedOrigin("http://127.0.0.1:3000", URL)).toBe(true);
+      expect(isAllowedOrigin("http://[::1]:3000", URL)).toBe(true);
+      expect(isAllowedOrigin("http://127.0.0.1:3138", URL)).toBe(false);
+      expect(isAllowedOrigin("https://127.0.0.1:3000", URL)).toBe(false);
+      expect(isAllowedOrigin("http://127.0.0.1.evil.example:3000", URL)).toBe(false);
+    });
+
     it("rejects unknown origins", () => {
       expect(
         isAllowedOrigin(

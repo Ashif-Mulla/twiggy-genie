@@ -25,3 +25,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\v05-verify.ps1
 ```
 
 The script validates/generates Prisma, runs local QA and catalogue audit, builds production output, starts a temporary loopback-only production server on port 3015, performs targeted live checks, and stops that server. The checks create isolated evaluation users and one simulated order on the test database. Only one targeted case uses Gemini. Keep the original 40-case results intact. Inspect `eval-results-v05-targeted/summary.md` and `results.json` before release; no automatic commit, push or tag is performed.
+
+V0.8: run `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\v08-verify.ps1 -Browser` against a disposable test database only. This verifies unit tests, catalogue integrity, migration status, build, cart regression and authenticated HTTP/mobile interactions. See V08_VERIFY.md.

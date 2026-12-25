@@ -4,9 +4,9 @@ export type Limits = { budget?: number; maxEtaMinutes?: number; minSpiceLevel?: 
 export function extractLimits(messages: string[]): Limits {
   const result: Limits = {};
   for (const text of messages) {
-    const budget = text.match(/(?:under|within|budget(?: of)?|at most|max(?:imum)?)\s*(?:₹|rs\.?|inr)?\s*(\d+)\s*(?:rupees|rs\.?|inr)?(?!\d)/i);
+    const budgets = [...text.matchAll(/(?:under|below|within|budget(?: of)?|at most|up to|less than|max(?:imum)?)\s*(?:₹|rs\.?|inr)?\s*(\d+)\s*(?:rupees|rs\.?|inr)?(?!\d)/gi)];
     const eta = text.match(/(?:within|in|under|at most)\s*(\d+)\s*(?:minutes?|mins?)\b/i);
-    if (budget && !/^\s*(?:minutes?|mins?)\b/i.test(text.slice((budget.index??0)+budget[0].length))) { const n=Number(budget[1]); if(n>0&&n<=100000) result.budget=Math.min(result.budget??n,n); }
+    for (const budget of budgets) { if (!/^\s*(?:minutes?|mins?|hours?)\b/i.test(text.slice((budget.index??0)+budget[0].length))) { const n=Number(budget[1]); if(n>0&&n<=100000) result.budget=Math.min(result.budget??n,n); } }
     if (eta) { const n=Number(eta[1]); if(n>0&&n<=1440) result.maxEtaMinutes=Math.min(result.maxEtaMinutes??n,n); }
     if (/\bspicy\b/i.test(text)&&! /\b(?:not|no|less)\s+spicy\b/i.test(text)) result.minSpiceLevel=2;
     const found = [...text.matchAll(/\b(?:no|avoid|without|allergic\s+(?:to|tp))\s+(peanuts?|groundnuts?|tree nuts?|dairy|milk|eggs?|gluten|shellfish|prawns?|shrimp|soy|soya)\b/gi)].map(m=>m[1]);
