@@ -1,3 +1,4 @@
+import { normalizeHinglish, isHindiConversation, explicitHinglishEdit } from "../../../src/genie/hinglish";
 import { parsePortionRequest, runPortionRequest } from "../../../src/genie/portions";
 import { directIntent } from "../../../src/genie/reliability";
 import { trackOrderOutput } from "../../../src/mcp/schemas";
@@ -59,10 +60,12 @@ export async function POST(request: Request) {
     if (!parsed.success) return json({error:"Invalid message"},400);
     const shopping = parsed.data.mode === "shopping" && Boolean(user.email);
     if (parsed.data.mode === "shopping" && !shopping) return json({error:"Sign in to use shopping mode"},403);
-    const explicitMutation = !shopping || isShoppingMutationRequested(parsed.data.message);
+    const normalized = shopping ? normalizeHinglish(parsed.data.message) : parsed.data.message;
+    const hindi = shopping && isHindiConversation(parsed.data.message);
+    const explicitMutation = !shopping || isShoppingMutationRequested(parsed.data.message) || explicitHinglishEdit(parsed.data.message);
     const intent = directIntent(parsed.data.message);
     const portionRequest = !parsed.data.sessionId && explicitMutation ? parsePortionRequest(parsed.data.message) : undefined;
-    const broadBrowse = shopping && !explicitMutation && isBroadBrowse(parsed.data.message);
+    const broadBrowse = shopping && !explicitMutation && isBroadBrowse(normalized);
     if (!intent && !portionRequest && !broadBrowse && !process.env.GEMINI_API_KEY) return json({error:"Set GEMINI_API_KEY on the server"},503);
     const db = database();
     const session = parsed.data.sessionId ? await db.chatSession.findFirst({where:{id:parsed.data.sessionId,userId:user.id}}) : await db.chatSession.create({data:{userId:user.id}});
@@ -71,8 +74,8 @@ export async function POST(request: Request) {
     const orders = await db.order.findMany({where:{userId:user.id,cancelledAt:null},orderBy:{placedAt:"desc"},take:3,select:{id:true,total:true,items:{select:{dishId:true,name:true,quantity:true}}}});
     await db.chatMessage.create({data:{sessionId:session.id,role:"user",content:parsed.data.message}});
     const history = previous.filter(m=>m.role==="user").map(m=>m.content);
-    const limits = shopping ? shoppingLimits(parsed.data.message, history) : extractLimits([...history, parsed.data.message]);
-    const foodType = shopping ? explicitFoodType(parsed.data.message) : undefined;
+    const limits = shopping ? shoppingLimits(normalized, history.map(normalizeHinglish)) : extractLimits([...history, parsed.data.message]);
+    const foodType = shopping ? explicitFoodType(normalized) : undefined;
     const allergies = declaredAllergies(parsed.data.message);
     if (allergies.length && user.profile && supportedAllergies(allergies)) {
       const combined = normalizeAllergens([...user.profile.allergens,...allergies]);
@@ -147,10 +150,10 @@ export async function POST(request: Request) {
           await db.toolCallLog.create({data:{sessionId:session.id,tool:"search_restaurants",durationMs:Date.now()-start,redactedResult:JSON.parse(JSON.stringify(redact(found.data)??null)) as Prisma.InputJsonValue}});
           const result = searchRestaurantsOutput.safeParse(found.data);
           if (!found.ok || !result.success) final = "I couldn't complete the food search. Please try again.";
-          else if (!result.data.restaurants.length) final = "No available dishes match your request. Try a different budget, cuisine or delivery time.";
+          else if (!result.data.restaurants.length) final = hindi ? "Is request ke liye matching dish nahi mili. Budget ya cuisine badal kar dekho." : "No available dishes match your request. Try a different budget, cuisine or delivery time.";
           else {
             const lines = result.data.restaurants.map(r => r.name + ":\n" + r.dishes.slice(0,3).map(d=>"- "+d.name+" — ₹"+d.price+" · "+d.delivery.etaMinutes+" min").join("\n"));
-            final = "Here are matching dishes you can add to your cart:\n\n"+lines.join("\n\n");
+            final = (hindi ? "Yeh options available hain. Add + se cart mein daal sakte ho:\n\n" : "Here are matching dishes you can add to your cart:\n\n")+lines.join("\n\n");
           }
         }
         if (!final && portionRequest && currentProfile && previous.length === 0) {
@@ -195,10 +198,10 @@ export async function POST(request: Request) {
                   const searchArgs = fn.name === "search_restaurants"
                     ? agentTools.search_restaurants.parse(args.data)
                     : agentTools.get_menu.parse(args.data);
-                  toolArgs = {...(shopping ? shoppingFilters(searchArgs,limits,foodType,parsed.data.message) : mergeLimits(searchArgs, limits)), addressId:undefined};
+                  toolArgs = {...(shopping ? shoppingFilters(searchArgs,limits,foodType,normalized) : mergeLimits(searchArgs, limits)), addressId:undefined};
                 } else if (fn.name === "add_to_cart") {
                   const edit = agentTools.add_to_cart.parse(args.data);
-                  if (edit.mode === "add" || edit.mode === "set") toolArgs = {...edit,constraints:{...(shopping ? shoppingFilters(edit.constraints??{},limits,foodType,parsed.data.message) : mergeLimits(edit.constraints??{},limits)),addressId:undefined}};
+                  if (edit.mode === "add" || edit.mode === "set") toolArgs = {...edit,constraints:{...(shopping ? shoppingFilters(edit.constraints??{},limits,foodType,normalized) : mergeLimits(edit.constraints??{},limits)),addressId:undefined}};
                 }
                 // An LLM cannot convert a browse request into a side effect.
                 if (shopping && !explicitMutation && (fn.name === "add_to_cart" || fn.name === "preview_order")) {

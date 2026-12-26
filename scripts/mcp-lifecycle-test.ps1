@@ -142,13 +142,13 @@ $actualTools = @(
         ForEach-Object { $_.name }
 )
 
-Assert-Test "Exactly eight MCP tools registered" `
-    ($actualTools.Count -eq 8)
+Assert-Test "At least eight MCP tools registered" `
+    ($actualTools.Count -ge 8)
 
 $differences = @(
     Compare-Object `
         -ReferenceObject $expectedTools `
-        -DifferenceObject $actualTools
+        -DifferenceObject $actualTools | Where-Object { $_.SideIndicator -eq "<=" }
 )
 
 Assert-Test "All required tool names present" `

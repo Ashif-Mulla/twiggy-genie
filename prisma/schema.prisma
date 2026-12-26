@@ -223,3 +223,17 @@ model RateLimit {
 
   @@index([expiresAt])
 }
+
+model GroupRoom {
+  id         String   @id @default(uuid())
+  inviteHash String   @unique
+  hostId     String
+  restaurantId String
+  expiresAt  DateTime
+  revision   Int      @default(1)
+  state      Json
+  createdAt  DateTime @default(now())
+
+  @@index([expiresAt])
+  @@index([hostId])
+}

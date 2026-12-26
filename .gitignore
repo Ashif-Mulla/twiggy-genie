@@ -12,3 +12,5 @@ next-env.d.ts
 coverage/
 test-results/
 playwright-report/
+# Local evaluation evidence may contain private test details.
+eval-results*/

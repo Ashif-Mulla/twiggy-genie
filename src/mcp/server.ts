@@ -1,4 +1,6 @@
 
+import { registerGroupTools } from "../groups/register";
+import { registerDiscovery } from "../discovery/register";
 import {
     McpServer,
   } from "@modelcontextprotocol/server";
@@ -22,7 +24,7 @@ import {
 
     const server = new McpServer({
       name: "twiggy-genie",
-      version: "0.8.0",
+      version: "0.9.0",
     });
 
     registerCatalogueTools(server, userId, shopping);
@@ -35,5 +37,7 @@ import {
 
     registerOrderLifecycleTools(server, userId);
 
+    registerDiscovery(server,userId,shopping);
+    registerGroupTools(server,userId);
     return server;
   }

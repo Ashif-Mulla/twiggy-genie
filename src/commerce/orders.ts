@@ -31,13 +31,23 @@ export class OrderError extends Error {
   }
 }
 
+// Group checkout holds the room row lock and validates members' independent
+// baskets in the same transaction. Never import the group into a personal cart.
+type GroupCheckout = {
+  tx: Parameters<typeof buildCart>[0];
+  cart: Awaited<ReturnType<typeof buildCart>>;
+};
+function checkoutTransaction<T>(group: GroupCheckout | undefined, work: (tx: GroupCheckout["tx"]) => Promise<T>) {
+  return group ? work(group.tx) : database().$transaction(work, {isolationLevel: "Serializable"});
+}
+
 export async function previewOrder(
-  userId: string
+  userId: string, group?: GroupCheckout
 ) {
-  const db = database();
+
 
   try {
-    return await db.$transaction(
+    return await checkoutTransaction(group,
       async (tx) => {
         const profile =
           await tx.userProfile.findUnique({
@@ -52,7 +62,7 @@ export async function previewOrder(
           );
         }
 
-        const cart = await buildCart(
+        const cart = group?.cart ?? await buildCart(
           tx,
           userId
         );
@@ -144,11 +154,8 @@ export async function previewOrder(
             ? "Review this order. Additional confirmation is required because the total exceeds Rs. 2000."
             : "Review this order and explicitly confirm before placing it.",
         };
-      },
-      {
-        isolationLevel: "Serializable",
       }
-    );
+      );
   } catch (error) {
     if (
       error instanceof OrderError ||
@@ -176,7 +183,7 @@ export async function previewOrder(
 export async function confirmHighValueOrder(
     userId: string,
     confirmationId: string,
-    approved: boolean
+    approved: boolean, group?: GroupCheckout
   ) {
     if (approved !== true) {
       throw new OrderError(
@@ -189,10 +196,10 @@ export async function confirmHighValueOrder(
     const digest =
       hashConfirmationToken(confirmationId);
 
-    const db = database();
+
 
     try {
-      return await db.$transaction(
+      return await checkoutTransaction(group,
         async (tx) => {
           const confirmation =
             await tx.orderConfirmation.findUnique({
@@ -223,7 +230,7 @@ export async function confirmHighValueOrder(
             );
           }
 
-          const cart = await buildCart(
+          const cart = group?.cart ?? await buildCart(
             tx,
             userId
           );
@@ -331,9 +338,6 @@ export async function confirmHighValueOrder(
             message:
               "High-value order acknowledged. Final explicit approval is required before placing the order.",
           };
-        },
-        {
-          isolationLevel: "Serializable",
         }
       );
     } catch (error) {
@@ -364,7 +368,7 @@ export async function confirmHighValueOrder(
   export async function placeOrder(
     userId: string,
     confirmationId: string,
-    approved: boolean
+    approved: boolean, group?: GroupCheckout
   ) {
     if (approved !== true) {
       throw new OrderError(
@@ -377,10 +381,10 @@ export async function confirmHighValueOrder(
     const digest =
       hashConfirmationToken(confirmationId);
 
-    const db = database();
+
 
     try {
-      return await db.$transaction(
+      return await checkoutTransaction(group,
         async (tx) => {
           // 1. Retrieve confirmation
 
@@ -417,7 +421,7 @@ export async function confirmHighValueOrder(
 
           // 3. Rebuild and validate current cart
 
-          const cart = await buildCart(
+          const cart = group?.cart ?? await buildCart(
             tx,
             userId
           );
@@ -479,7 +483,7 @@ export async function confirmHighValueOrder(
           // 8. Atomically claim the cart version
 
           const cartGuard =
-            await tx.cart.updateMany({
+            group ? { count: 1 } : await tx.cart.updateMany({
               where: {
                 userId,
                 version: cart.version,
@@ -595,7 +599,7 @@ export async function confirmHighValueOrder(
 
           // 12. Clear purchased cart items
 
-          await tx.cartItem.deleteMany({
+          if (!group) await tx.cartItem.deleteMany({
             where: {
               userId,
             },
@@ -603,7 +607,7 @@ export async function confirmHighValueOrder(
 
           // 13. Invalidate other outstanding previews
 
-          await tx.orderConfirmation.updateMany({
+          if (!group) await tx.orderConfirmation.updateMany({
             where: {
               userId,
               consumedAt: null,
@@ -642,14 +646,11 @@ export async function confirmHighValueOrder(
 
             etaMinutes: snapshot.etaMinutes,
 
-            cartCleared: true,
+            cartCleared: !group,
 
             message:
               "Order placed successfully.",
           };
-        },
-        {
-          isolationLevel: "Serializable",
         }
       );
     } catch (error) {

@@ -79,7 +79,7 @@ async function mcp(method,params){
   assert.ok(r.ok,`MCP HTTP ${r.status}`);return r.json();
 }
 const list=await mcp("tools/list",{});
-assert.deepEqual(list.result.tools.map(t=>t.name).sort(),["add_to_cart","cancel_order","get_menu","place_order","preview_order","search_restaurants","track_order","view_cart"]);
+assert.ok(["add_to_cart","cancel_order","get_menu","place_order","preview_order","search_restaurants","track_order","view_cart"].every(name=>list.result.tools.some(t=>t.name===name)));
 const strictAdd=await mcp("tools/call",{name:"add_to_cart",arguments:{dishId:"D2118",quantity:2}});
 assert.ok(strictAdd.result.isError);
 assert.equal((await json("/api/cart","GET",undefined,evaluation.token)).cart.itemCount,0);
